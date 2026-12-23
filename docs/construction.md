@@ -77,13 +77,22 @@ changed majority control, and spin-offs. SDC deals join to gvkeys by CUSIP, or b
 
 ## 6. The model
 
-**Who was asked.** 31,364 cleaned names, which hold 42% of party-sides:
+**Who was asked.** 34,646 cleaned names, which hold 43% of party-sides:
 
 | transfers | asked | not asked |
 | --- | --- | --- |
 | 5 or more | all firms; institutions with a candidate firm, or with 20 or more transfers | individuals with no accepted link |
-| 2 to 4 | names with a candidate not yet accepted, or with conflicting evidence | 49,877 firm names (10% of party-sides) |
-| 1 | almost none | the rest |
+| 2 to 4 | names with a candidate not yet accepted, or with conflicting evidence | 47,995 firm names (10% of party-sides) |
+| 1 | a few, mostly to check a link | 167,771 firm names (14% of party-sides) |
+
+**Why small names were left out.** Cost. Each question to the larger model cost about two-thirds of a cent, and the work had a fixed budget
+(about $200 by the end), so questions went first to the names with the most transfers. For names with two to four transfers, we asked only
+when there was something specific to settle: a candidate firm that no rule had accepted, or conflicting evidence. The 47,995 names left out
+had neither. For nearly all of them, neither the DS link nor an exact match to Compustat and SEC names suggested any firm.
+The rest (285) had only a DS link that the rules accepted.
+
+This was not a finding that these names are private. Among names with five or more transfers that also had no candidate, the model still
+linked 12% of party-sides to a listed firm. The names left out therefore stay `UNRESOLVED`, not `NOT_LISTED`.
 
 **Candidates.** Up to seven, in this order: accepted DS links, other DS links, firms with the same cleaned name, and the acquirers
 of any of these.

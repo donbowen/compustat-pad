@@ -25,3 +25,14 @@ preferred-citation:
     - family-names: Mann
       given-names: William
       affiliation: Emory University
+references:
+  - type: unpublished
+    title: "70 Years of Patents Matched to Compustat Firms: Methodology and Insights About Firm Heterogeneity"
+    year: 2023
+    notes: "Working paper. Source of the starting patent-to-gvkey link."
+    url: "https://github.com/arnauddyevre/compustat-patents"
+    authors:
+      - family-names: Dyèvre
+        given-names: Arnaud
+      - family-names: Seager
+        given-names: Oliver

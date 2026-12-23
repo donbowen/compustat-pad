@@ -33,8 +33,9 @@ rebuild of PAD through April 2026. Use that repository for the assignment tables
    `NOT_LISTED`. Counts of listed firms' trades are therefore lower bounds.
 3. **Drop transfers within a corporate group if you want sales.** They are 62,159 of the 496,805
    transfers, and the files keep them. The code is [below](#using-the-files).
-4. **Read the [known issues](docs/known_issues.md).** The most important one: subsidiaries of
-   General Electric often carry `020357`, a duplicate Compustat record, instead of `005047`.
+4. **Read the [known issues](docs/known_issues.md).** Some firms appear under two gvkeys. The two largest cases:
+   - DuPont before the 2017 merger often carries `004060`, which was then Dow Chemical, instead of `004087`.
+   - Subsidiaries of General Electric often carry `020357`, a duplicate Compustat record, instead of `005047`.
 
 ## How the link was built
 
@@ -56,8 +57,9 @@ The steps in brief. [`docs/construction.md`](docs/construction.md) gives the rul
 6. **Ask a language model who owned the party, and when.** The model (Claude Sonnet 5.5, or Haiku 5.5 for
    smaller parties) sees the party's spellings, address and transfers by year, and up to seven candidate firms
    with their timelines. For each period it picks a candidate, names another listed firm, or answers
-   "not listed" or "cannot tell". We asked about 31,364 cleaned names: all firms with five or more transfers,
-   and those with two to four where there was a candidate or a conflict to settle. The prompts are in
+   "not listed" or "cannot tell". We asked about 34,646 cleaned names: all firms with five or more transfers,
+   and those with two to four where there was a candidate or a conflict to settle. To keep the cost down, we did
+   not ask about the other small names ([details](docs/construction.md#6-the-model)). The prompts are in
    [`docs/prompts.md`](docs/prompts.md).
 7. **Match other firms the model named to gvkeys,** by exact cleaned name, or else by a second
    question that offers similar Compustat names and "none".
@@ -105,6 +107,12 @@ both = tx.gvkey_ee.notna() & tx.gvkey_or.notna()
 within = both & (overlap(tx.gvkey_ee, tx.gvkey_or) | overlap(tx.gvkey_uo_ee, tx.gvkey_uo_or))
 sales = tx[~within]          # 434,646 sales
 ```
+
+**Why the technical report has 434,126 sales, not 434,646.** The code above uses the gvkeys as released. The report first
+gives each firm a single gvkey, because the link sometimes uses two for the same company
+([known issues 1–3](docs/known_issues.md)), and it treats 13 pairs of related gvkeys as one group. That
+identifies 520 more transfers as within a group. To reproduce the report's count, use `sales_link()` and `within_group()` in its
+[`common.py`](https://github.com/donbowen/PAD-from-PASYR/blob/main/paper/code/common.py).
 
 **Stata**
 
@@ -210,9 +218,20 @@ To accept a source that we set aside, take the gvkey from `basis` (`candidate gv
 ```
 
 The link starts from the patent-to-firm data of Dyèvre and Seager, released under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Please credit them too: Dyèvre, A., and
-O. Seager (2023), "70 Years of Patents Matched to Compustat Firms: Methodology and Insights About Firm
-Heterogeneity," working paper, <https://github.com/arnauddyevre/compustat-patents>.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). They ask users to cite their working paper, so please cite it too:
+
+> Dyèvre, A. & Seager, O. (2023). "70 Years of Patents Matched to Compustat Firms: Methodology and Insights
+> About Firm Heterogeneity." Working paper. https://github.com/arnauddyevre/compustat-patents
+
+```bibtex
+@unpublished{dyevreseager2023,
+  title  = {70 Years of Patents Matched to {Compustat} Firms: Methodology and Insights About
+            Firm Heterogeneity},
+  author = {Dy{\`e}vre, Arnaud and Seager, Oliver},
+  year   = {2023},
+  note   = {Working paper, \url{https://github.com/arnauddyevre/compustat-patents}}
+}
+```
 
 ## In this repository
 
