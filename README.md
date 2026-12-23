@@ -1,6 +1,16 @@
 # compustat-pad: patent assignments linked to Compustat firms
 
-**Download the data (release v2.1, zipped CSV):**
+Donald E. Bowen III (Lehigh University) and William Mann (Emory University)
+
+We link buyers and sellers in **496,805 U.S. patent transfers from 1980 through 2025** to Compustat firms.
+The USPTO's Patent Assignment Dataset (PAD) identifies parties by name. We add the Compustat identifier
+(`gvkey`) for each party or its majority owner when we can identify one.
+
+Ownership can change between signing and recording. We use the **USPTO recording date** (`record_dt`).
+For example, if a public firm acquires a private company between those dates, we link the
+acquired company to the new parent.
+
+**Download the data (release v2.1, zipped CSV)**
 
 | file | one row per | rows | download |
 | --- | --- | ---: | --- |
@@ -10,36 +20,29 @@
 
 All files are on the [v2.1 release page](https://github.com/donbowen/compustat-pad/releases/tag/v2.1). Checksums are in [`SHA256SUMS.txt`](SHA256SUMS.txt).
 
-**Please cite** the technical report (Bowen and Mann, 2026) if you use these data. See [Citation](#citation).
+If you use these data, please cite the [technical report (PDF)](https://github.com/donbowen/PAD-from-PASYR/blob/main/paper/main.pdf).
+[Copy the citation or BibTeX](#citation).
 
----
-
-The USPTO's Patent Assignment Dataset (PAD) records who sold a patent to whom, but it identifies
-the parties only by name. This dataset adds the Compustat identifier (gvkey). For each buyer and
-seller in 496,805 recorded patent transfers from 1980 to 2025, it says whether the party was a
-Compustat firm, or was majority-owned by one, **on the date of the transfer**.
-
-The link is dated because ownership changes. An acquired company maps to its own gvkey before the
-deal and to its acquirer's afterward.
-
-The assignment data come from [PAD-from-PASYR](https://github.com/donbowen/PAD-from-PASYR), our
-rebuild of PAD through April 2026. Use that repository for the assignment tables themselves
-(patents, addresses, conveyance types). They merge to these files on `rf_id`.
+For patent numbers, addresses, and conveyance types, use the [PAD tables](https://github.com/donbowen/PAD-from-PASYR#download-pad)
+through April 9, 2026. Join the transaction or long file to PAD on `rf_id`, using the same data type in both files.
+A single transfer can cover multiple patents.
 
 ## Before you use it
 
 1. **Read gvkeys as text.** They have leading zeros (`006066` is IBM).
-2. **`UNRESOLVED` does not mean unlisted.** It means the link does not know. Do not recode it to
+2. **`UNRESOLVED` does not mean unlisted.** We could not determine whether the party had a Compustat link. Do not recode it to
    `NOT_LISTED`. Counts of listed firms' trades are therefore lower bounds.
-3. **Drop transfers within a corporate group if you want sales.** They are 62,159 of the 496,805
-   transfers, and the files keep them. The code is [below](#using-the-files).
-4. **Read the [known issues](docs/known_issues.md).** Some firms appear under two gvkeys. The two largest cases:
+3. **The files include transfers within corporate groups.** The example identifies 62,159 such transfers.
+   It can miss transfers within private groups or where ownership is unresolved. The code is [below](#using-the-files).
+4. **The sample focuses on first sales.** We keep a transfer only if it is the first qualifying transfer for at least one patent.
+   This excludes 177,046 otherwise eligible recordings involving only resales. See [known issue 6](docs/known_issues.md#6-some-later-sales-are-missing) for how the order of the filters affects coverage.
+5. **Read the [known issues](docs/known_issues.md).** Some firms appear under two gvkeys. The two largest cases:
    - DuPont before the 2017 merger often carries `004060`, which was then Dow Chemical, instead of `004087`.
    - Subsidiaries of General Electric often carry `020357`, a duplicate Compustat record, instead of `005047`.
 
 ## How the link was built
 
-The steps in brief. [`docs/construction.md`](docs/construction.md) gives the rules and thresholds.
+We construct the link in ten steps. [`docs/construction.md`](docs/construction.md) gives the rules and thresholds.
 
 1. **Find the patent sales.** We start from every recorded assignment in PAD. We remove
    licenses, inventor-to-employer assignments, transfers recorded on the grant date, single-patent first
@@ -65,7 +68,7 @@ The steps in brief. [`docs/construction.md`](docs/construction.md) gives the rul
    question that offers similar Compustat names and "none".
 8. **Assemble the windows.** Later evidence overrides earlier evidence, and changes of owner move to the
    recorded deal date where there is one. A low-confidence answer can cancel a link but never create one.
-9. **Measure precision, and drop what is weak.** We checked about 100 party-sides from each source.
+9. **Validate the links and exclude low-precision sources.** We checked about 100 party-sides from each source.
    Links from sources that were right less than about 85% of the time were reset to `UNRESOLVED`, with the
    proposed gvkey kept in `basis`.
 10. **Merge the windows onto the transfers** by name and recording date.
@@ -73,7 +76,7 @@ The steps in brief. [`docs/construction.md`](docs/construction.md) gives the rul
 ## How accurate is it?
 
 Weighted by how often each source is used, about **95.7% of `LISTED`** and **99.3% of
-`NOT_LISTED`** party-sides are right on the date of the transfer. The right firm in the wrong year counts as an
+`NOT_LISTED`** party-sides are correct as of the recording date. The right firm in the wrong year counts as an
 error. A *party-side* is one party on one side of one transfer.
 
 The checks were made by AI agents with web search (Claude models), working from a written brief and
@@ -105,7 +108,7 @@ def overlap(a, b):
 
 both = tx.gvkey_ee.notna() & tx.gvkey_or.notna()
 within = both & (overlap(tx.gvkey_ee, tx.gvkey_or) | overlap(tx.gvkey_uo_ee, tx.gvkey_uo_or))
-sales = tx[~within]          # 434,646 sales
+sales = tx[~within]          # 434,646 estimated sales
 ```
 
 **Why the technical report has 434,126 sales, not 434,646.** The code above uses the gvkeys as released. The report first
@@ -181,7 +184,7 @@ The windows of one name never overlap.
 
 "DS" is the Dyèvre–Seager link. Precision is the share judged right, with the number judged in parentheses.
 
-| status | `source` | what decided it | share | precision |
+| status | `source` | what decided it | share of party-sides | precision |
 | --- | --- | --- | ---: | ---: |
 | `LISTED` | `LLM_CONFIRMED` | The model picked the firm that the DS link gives. | 15.4% | 99.0% (101) |
 | | `LLM_OTHER` | The model named a listed owner outside the candidates. | 4.5% | 88.5% (104) |
@@ -202,17 +205,19 @@ To accept a source that we set aside, take the gvkey from `basis` (`candidate gv
 
 ## Citation
 
-> Bowen, Donald E., III, and William Mann. 2026. "The USPTO Patent Assignment Dataset, 1980–2025: A
-> Rebuild from the Assignment Backfile, and a Link to Compustat Firms." Technical report.
+If you use the PAD tables or the Compustat link, please cite the technical report:
+
+> Bowen, Donald E., III, and William Mann. 2026. "The USPTO Patent Assignment Dataset, 1980–2025:
+> A Rebuild from the Assignment Backfile, and a Link to Compustat Firms." Technical report.
 > https://github.com/donbowen/PAD-from-PASYR
 
 ```bibtex
 @techreport{bowenmann2026pad,
-  title  = {The {USPTO} Patent Assignment Dataset, 1980--2025: A Rebuild from the Assignment
+  title  = {The {USPTO} {Patent Assignment Dataset}, 1980--2025: A Rebuild from the Assignment
             Backfile, and a Link to {Compustat} Firms},
   author = {Bowen, III, Donald E. and Mann, William},
+  institution = {Lehigh University and Emory University},
   year   = {2026},
-  type   = {Technical report},
   url    = {https://github.com/donbowen/PAD-from-PASYR}
 }
 ```
