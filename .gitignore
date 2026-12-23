@@ -1,0 +1,3 @@
+# The data files are GitHub release assets, not part of the repository.
+/release/
+*.csv.zip
